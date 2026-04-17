@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceForge — Azure AI Speech Studio</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Google Fonts: Syne (display) + DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <!-- Azure Cognitive Services Speech SDK -->
+  <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+</head>
+<body>
+
+  <!-- ░░ BACKGROUND NOISE CANVAS ░░ -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- ░░ THEME TOGGLE ░░ -->
+  <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+    <span class="theme-icon" id="themeIcon">☀️</span>
+  </button>
+
+  <!-- ░░ APP WRAPPER ░░ -->
+  <div class="app-wrapper">
+
+    <!-- ══ HEADER ══ -->
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-icon">◈</span>
+        <span class="logo-text">VoiceForge</span>
+        <span class="logo-badge">Azure AI</span>
+      </div>
+      <p class="header-tagline">Professional Speech Intelligence Studio</p>
+    </header>
+
+    <!-- ══ CREDENTIALS PANEL ══ -->
+    <section class="card credentials-card" id="credentialsCard">
+      <div class="card-header">
+        <span class="card-icon">🔐</span>
+        <h2 class="card-title">Azure Configuration</h2>
+        <button class="collapse-btn" id="collapseCredBtn" title="Collapse">▼</button>
+      </div>
+      <div class="credentials-body" id="credentialsBody">
+        <div class="cred-row">
+          <div class="input-group">
+            <label class="input-label">API Key</label>
+            <div class="input-wrapper">
+              <input type="password" id="apiKey" class="text-input" placeholder="Enter your Azure Speech API Key…" autocomplete="off" />
+              <button class="eye-btn" id="eyeBtn" title="Show/Hide">👁</button>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Region</label>
+            <div class="input-wrapper">
+              <input type="text" id="apiRegion" class="text-input" placeholder="e.g. eastus, centralindia…" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+        <div class="cred-status" id="credStatus">
+          <span class="status-dot inactive"></span>
+          <span id="credStatusText">Not configured — enter credentials above</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ MODE TOGGLE ══ -->
+    <div class="mode-toggle-wrapper">
+      <div class="mode-toggle" id="modeToggle">
+        <button class="mode-btn active" data-mode="stt" id="sttModeBtn">
+          <span class="mode-btn-icon">🎤</span>
+          <span>Speech → Text</span>
+        </button>
+        <div class="mode-slider" id="modeSlider"></div>
+        <button class="mode-btn" data-mode="tts" id="ttsModeBtn">
+          <span class="mode-btn-icon">🔊</span>
+          <span>Text → Speech</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS ROW ══ -->
+    <div class="settings-row card">
+      <div class="setting-group">
+        <label class="input-label">Language</label>
+        <select class="select-input" id="languageSelect">
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="hi-IN">Hindi (India)</option>
+          <option value="es-ES">Spanish (Spain)</option>
+          <option value="fr-FR">French</option>
+          <option value="de-DE">German</option>
+          <option value="ja-JP">Japanese</option>
+          <option value="zh-CN">Chinese (Mandarin)</option>
+          <option value="ar-SA">Arabic</option>
+          <option value="pt-BR">Portuguese (Brazil)</option>
+          <option value="ko-KR">Korean</option>
+          <option value="it-IT">Italian</option>
+          <option value="ru-RU">Russian</option>
+        </select>
+      </div>
+      <div class="setting-group" id="voiceGroup">
+        <label class="input-label">Voice</label>
+        <select class="select-input" id="voiceSelect">
+          <option value="en-US-JennyNeural">Jenny (Female · Neural)</option>
+          <option value="en-US-GuyNeural">Guy (Male · Neural)</option>
+          <option value="en-US-AriaNeural">Aria (Female · Neural)</option>
+          <option value="en-US-DavisNeural">Davis (Male · Neural)</option>
+          <option value="en-US-AmberNeural">Amber (Female · Neural)</option>
+          <option value="en-US-BrandonNeural">Brandon (Male · Neural)</option>
+        </select>
+      </div>
+      <div class="setting-group" id="speedGroup">
+        <label class="input-label">Speed — <span id="speedVal">1.0×</span></label>
+        <input type="range" id="speedRange" class="range-input" min="0.5" max="2.0" step="0.1" value="1.0" />
+      </div>
+      <div class="setting-group" id="pitchGroup">
+        <label class="input-label">Pitch — <span id="pitchVal">0 Hz</span></label>
+        <input type="range" id="pitchRange" class="range-input" min="-10" max="10" step="1" value="0" />
+      </div>
+    </div>
+
+    <!-- ══ MAIN PANEL: STT ══ -->
+    <section class="main-panel card" id="sttPanel">
+      <!-- Mic Visualizer -->
+      <div class="mic-zone">
+        <div class="sound-wave-ring" id="waveRing">
+          <div class="wave-ring r1"></div>
+          <div class="wave-ring r2"></div>
+          <div class="wave-ring r3"></div>
+          <button class="mic-btn" id="micBtn" title="Start Recording">
+            <span class="mic-icon" id="micIcon">🎤</span>
+          </button>
+        </div>
+        <p class="mic-label" id="micLabel">Click to start recording</p>
+
+        <!-- Live waveform bars -->
+        <div class="waveform-bars" id="waveformBars">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <!-- Transcription output -->
+      <div class="output-section">
+        <div class="output-header">
+          <span class="output-title">Transcription</span>
+          <div class="output-actions">
+            <span class="char-count" id="sttCharCount">0 chars</span>
+            <button class="action-btn" id="copySTTBtn" title="Copy text">⎘ Copy</button>
+            <button class="action-btn danger" id="clearSTTBtn" title="Clear">✕ Clear</button>
+          </div>
+        </div>
+        <textarea class="output-textarea" id="sttOutput" placeholder="Transcribed speech will appear here…" readonly></textarea>
+
+        <!-- Interim (live) text -->
+        <div class="interim-text" id="interimText"></div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-bar" id="sttStatus">
+        <span class="status-dot inactive" id="sttDot"></span>
+        <span id="sttStatusText">Ready</span>
+        <span class="status-right" id="sttTimer">00:00</span>
+      </div>
+    </section>
+
+    <!-- ══ MAIN PANEL: TTS ══ -->
+    <section class="main-panel card hidden" id="ttsPanel">
+      <!-- TTS Input -->
+      <div class="tts-input-section">
+        <div class="output-header">
+          <span class="output-title">Text to Speak</span>
+          <div class="output-actions">
+            <span class="char-count" id="ttsCharCount">0 / 5000</span>
+            <button class="action-btn danger" id="clearTTSBtn" title="Clear">✕ Clear</button>
+          </div>
+        </div>
+        <textarea class="output-textarea editable" id="ttsInput" placeholder="Type or paste the text you want to convert to speech…" maxlength="5000"></textarea>
+      </div>
+
+      <!-- TTS Controls -->
+      <div class="tts-controls">
+        <button class="tts-btn primary" id="speakBtn">
+          <span class="btn-icon">▶</span>
+          <span>Speak</span>
+        </button>
+        <button class="tts-btn" id="pauseBtn" disabled>
+          <span class="btn-icon">⏸</span>
+          <span>Pause</span>
+        </button>
+        <button class="tts-btn" id="stopTTSBtn" disabled>
+          <span class="btn-icon">⏹</span>
+          <span>Stop</span>
+        </button>
+        <button class="tts-btn accent" id="downloadBtn" disabled>
+          <span class="btn-icon">⬇</span>
+          <span>Download</span>
+        </button>
+      </div>
+
+      <!-- Speaker animation -->
+      <div class="speaker-viz" id="speakerViz">
+        <div class="speaker-ring sr1"></div>
+        <div class="speaker-ring sr2"></div>
+        <div class="speaker-ring sr3"></div>
+        <span class="speaker-icon">🔊</span>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-bar" id="ttsStatus">
+        <span class="status-dot inactive" id="ttsDot"></span>
+        <span id="ttsStatusText">Ready</span>
+      </div>
+    </section>
+
+    <!-- ══ LOADING OVERLAY ══ -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+      <div class="loading-spinner">
+        <div class="spin-ring"></div>
+        <span class="spin-label" id="loadingLabel">Processing…</span>
+      </div>
+    </div>
+
+    <!-- ══ TOAST NOTIFICATIONS ══ -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ══ FOOTER ══ -->
+    <footer class="app-footer">
+      <span>Powered by <strong>Microsoft Azure Cognitive Services</strong></span>
+      <span class="footer-sep">·</span>
+      <span>VoiceForge v2.0</span>
+    </footer>
+
+  </div><!-- /app-wrapper -->
+
+  <script src="script.js"></script>
+</body>
+</html>
